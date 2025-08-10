@@ -1,0 +1,154 @@
+ <!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>VIOLET WEB QUIZ - Profile</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="left">
+      <button onclick="location.href='index.html'" class="nav-btn">HOME</button>
+    </div>
+    <div class="brand">VIOLET WEB QUIZ</div>
+    <div class="right">
+      <button onclick="location.href='results.html'" class="nav-btn">SCORE HISTORY</button>
+    </div>
+  </header>
+
+  <main class="main">
+    <section class="card profile-card">
+      <h2>Create Profile</h2>
+
+      <form id="profileForm" autocomplete="off">
+        <label class="field">
+          <span>Name</span>
+          <input id="playerName" type="text" placeholder="Your full name" required>
+        </label>
+
+        <fieldset class="field radio-group">
+          <legend>Play as</legend>
+          <label><input type="radio" name="mode" value="individual" checked> Individual</label>
+          <label><input type="radio" name="mode" value="team"> Team</label>
+        </fieldset>
+
+        <label class="field" id="teamField" style="display:none;">
+          <span>Team Name</span>
+          <input id="teamName" type="text" placeholder="Team name">
+        </label>
+
+        <label class="field">
+          <span>Domain</span>
+          <select id="domainSelect" required></select>
+        </label>
+
+        <label class="field">
+          <span>Subdomain (choose one or 'All')</span>
+          <select id="subdomainSelect" required></select>
+        </label>
+
+        <div class="field inline">
+          <label>
+            <span>Number of questions</span>
+            <select id="qCount">
+              <option value="10">10</option>
+              <option value="20">20</option>
+              <option value="30">30</option>
+              <option value="50" selected>50</option>
+              <option value="75">75</option>
+              <option value="100">100</option>
+            </select>
+          </label>
+
+          <label>
+            <span>Time per question (s)</span>
+            <select id="timePerQ">
+              <option value="10">10</option>
+              <option value="15">15</option>
+              <option value="20" selected>20</option>
+              <option value="30">30</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="actions">
+          <button type="submit" class="primary">Start Quiz</button>
+        </div>
+      </form>
+
+      <p class="muted">Pick a domain and subdomain. Choose 'All' to include all subdomains in that domain.</p>
+    </section>
+  </main>
+
+  <script src="quiz-data.js"></script>
+  <script>
+    // populate domain and subdomain selects from quizData (defined in quiz-data.js)
+    (function(){
+      const domainSelect = document.getElementById('domainSelect');
+      const subdomainSelect = document.getElementById('subdomainSelect');
+      const teamField = document.getElementById('teamField');
+
+      // load domains
+      const domains = Object.keys(quizData).sort();
+      domains.forEach(d => {
+        const o = document.createElement('option'); o.value = d; o.textContent = d;
+        domainSelect.appendChild(o);
+      });
+
+      function fillSubdomains(domain) {
+        subdomainSelect.innerHTML = '';
+        const subs = Object.keys(quizData[domain]).sort();
+        const allOpt = document.createElement('option'); allOpt.value = '__ALL__'; allOpt.textContent = 'All Subdomains';
+        subdomainSelect.appendChild(allOpt);
+        subs.forEach(s => {
+          const o = document.createElement('option'); o.value = s; o.textContent = s;
+          subdomainSelect.appendChild(o);
+        });
+      }
+
+      // initial fill
+      if (domains.length) fillSubdomains(domains[0]);
+
+      domainSelect.addEventListener('change', () => fillSubdomains(domainSelect.value));
+
+      // team toggle
+      document.querySelectorAll('input[name="mode"]').forEach(r => {
+        r.addEventListener('change', () => {
+          teamField.style.display = (r.value === 'team') ? 'block' : 'none';
+        });
+      });
+
+      // submit
+      document.getElementById('profileForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = document.getElementById('playerName').value.trim();
+        const mode = document.querySelector('input[name="mode"]:checked').value;
+        const team = document.getElementById('teamName').value.trim();
+        const domain = domainSelect.value;
+        const subdomain = subdomainSelect.value;
+        const qCount = parseInt(document.getElementById('qCount').value,10);
+        const timePerQ = parseInt(document.getElementById('timePerQ').value,10);
+
+        if (!name) { alert('Please enter your name'); return; }
+        if (mode === 'team' && !team) { alert('Please enter team name'); return; }
+
+        // store selection in sessionStorage
+        sessionStorage.setItem('vq_profile', JSON.stringify({
+          playerName: name,
+          teamName: team,
+          mode: mode,
+          domain: domain,
+          subdomain: subdomain,
+          qCount: qCount,
+          timePerQ: timePerQ
+        }));
+
+        // navigate to quiz page
+        location.href = 'quiz.html';
+      });
+    })();
+  </script>
+</body>
+</html>
+

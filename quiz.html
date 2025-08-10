@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>VIOLET WEB QUIZ - Quiz</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="left">
+      <button onclick="location.href='profile.html'" class="nav-btn">BACK</button>
+    </div>
+    <div class="brand">VIOLET WEB QUIZ</div>
+    <div class="right">
+      <button onclick="location.href='results.html'" class="nav-btn">HISTORY</button>
+    </div>
+  </header>
+
+  <main class="main">
+    <section class="card quiz-card">
+      <div class="quiz-top">
+        <div>
+          <div id="displayName" class="player-name"></div>
+          <div id="displayTeam" class="player-team muted"></div>
+        </div>
+        <div class="score-coins">
+          <div>Score: <span id="score">0</span></div>
+          <div>Coins: <span id="coins">0</span></div>
+        </div>
+      </div>
+
+      <div class="progress-row">
+        <div id="progressText">0 / 0</div>
+        <div class="progress-bar"><div id="progressFill"></div></div>
+      </div>
+
+      <div id="questionCard" class="question-card">
+        <div id="timer" class="timer">20</div>
+        <div id="questionText" class="q-text">Question will appear here</div>
+        <div id="options" class="options"></div>
+      </div>
+
+      <div class="quiz-actions">
+        <button id="prevBtn" class="secondary hidden">Back</button>
+        <button id="nextBtn" class="primary" disabled>Next</button>
+      </div>
+    </section>
+  </main>
+
+  <div id="feedback" class="feedback hidden"></div>
+
+  <script src="quiz-data.js"></script>
+  <script>
+    (function(){
+      // fetch profile from sessionStorage
+      const profileRaw = sessionStorage.getItem('vq_profile');
+      if (!profileRaw) {
+        alert('No profile found. Redirecting to profile page.');
+        location.href = 'profile.html';
+      }
+      const profile = JSON.parse(profileRaw);
+
+      // UI refs
+      const displayName = document.getElementById('displayName');
+      const displayTeam = document.getElementById('displayTeam');
+      const scoreEl = document.getElementById('score');
+      const coinsEl = document.getElementById('coins');
+      const progressText = document.getElementById('progressText');
+      const progressFill = document.getElementById('progressFill');
+      const questionText = document.getElementById('questionText');
+      const optionsEl = document.getElementById('options');
+      const timerEl = document.getElementById('timer');
+      const prevBtn = document.getElementById('prevBtn');
+      const nextBtn = document.getElementById('nextBtn');
+      const feedback = document.getElementById('feedback');
+
+      displayName.textContent = profile.playerName;
+      displayTeam.textContent = profile.mode === 'team' ? `Team: ${profile.teamName}` : '';
+
+      // compose the pool of questions based on domain/subdomain selection
+      function buildPool(domain, subdomain) {
+        let pool = [];
+        const domainObj = quizData[domain];
+        if (!domainObj) return pool;
+        if (subdomain === '__ALL__') {
+          // combine all subdomains
+          Object.keys(domainObj).forEach(sd => {
+            pool = pool.concat(domainObj[sd].map(q => Object.assign({}, q)));
+          });
+        } else {
+          const arr = domainObj[subdomain] || [];
+          pool = arr.map(q => Object.assign({}, q));
+        }
+        return pool;
+      }
+
+      // shuffle util
+      function shuffle(a) {
+        for (let i = a.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+      }
+
+      // prepare session questions
+      let pool = buildPool(profile.domain, profile.subdomain);
+      if (!pool.length) {
+        alert('No questions found for your selection. Go back and choose another.');
+        location.href = 'profile.html';
+      }
+      // each question object in pool: { question: '', options: [...], answer: index }
+      pool = shuffle(pool); // random order
+      const qCount = Math.min(profile.qCount || 50, pool.length);
+      const questions = pool.slice(0, qCount).map(q => {
+        // also shuffle options per question and track new answer
+        const opts = q.options.slice();
+        const correctText = q.options[q.answer];
+        const shuffled = shuffle(opts.slice());
+        const newAnswer = shuffled.indexOf(correctText);
+        return { question: q.question, options: shuffled, answer: newAnswer };
+      });
+
+      // state
+      let current = 0;
+      let score = 0;
+      let coins = 0;
+      let answeredCount = 0;
+      let selected = {}; // index => selected option index or null
+      let timer = null;
+      let timeLeft = profile.timePerQ || 20;
+
+      function updateProgress() {
+        progressText.textContent = `${current + 1} / ${questions.length}`;
+        const pct = Math.round((current / questions.length) * 100);
+        progressFill.style.width = pct + '%';
+      }
+
+      function startTimer() {
+        clearInterval(timer);
+        timeLeft = profile.timePerQ || 20;
+        timerEl.textContent = timeLeft;
+        timer = setInterval(() => {
+          timeLeft--;
+          timerEl.textContent = timeLeft;
+          if (timeLeft <= 0) {
+            clearInterval(timer);
+            handleTimeout();
+          }
+        }, 1000);
+      }
+
+      function stopTimer() { clearInterval(timer); timer = null; }
+
+      function renderQuestion() {
+        stopTimer();
+        const q = questions[current];
+        questionText.textContent = `Q${current+1}. ${q.question}`;
+        optionsEl.innerHTML = '';
+        q.options.forEach((opt, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'option';
+          btn.textContent = opt;
+          btn.addEventListener('click', () => selectAnswer(idx, btn));
+          optionsEl.appendChild(btn);
+        });
+
+        // restore previous selection state
+        if (selected[current] !== undefined) {
+          const chosen = selected[current];
+          const allBtns = Array.from(optionsEl.querySelectorAll('.option'));
+          allBtns.forEach((b, i) => {
+            b.classList.add('disabled');
+            b.disabled = true;
+            if (i === q.answer) b.classList.add('correct');
+            if (i === chosen && chosen !== q.answer) b.classList.add('wrong');
+          });
+          nextBtn.disabled = false;
+        } else {
+          nextBtn.disabled = true;
+          startTimer();
+        }
+
+        prevBtn.classList.toggle('hidden', current === 0);
+        nextBtn.textContent = (current === questions.length - 1) ? 'Finish' : 'Next';
+        updateProgress();
+      }
+
+      function handleTimeout() {
+        // mark correct, count as answered with null
+        const q = questions[current];
+        const allBtns = Array.from(optionsEl.querySelectorAll('.option'));
+        allBtns.forEach((b, i) => {
+          b.classList.add('disabled');
+          b.disabled = true;
+          if (i === q.answer) b.classList.add('correct');
+        });
+        if (selected[current] === undefined) {
+          selected[current] = null;
+          answeredCount++;
+          showFeedback('Time up — no coins', false);
+        }
+        nextBtn.disabled = false;
+      }
+
+      function selectAnswer(idx, btn) {
+        stopTimer();
+        const q = questions[current];
+        const allBtns = Array.from(optionsEl.querySelectorAll('.option'));
+        allBtns.forEach((b,i) => { b.classList.add('disabled'); b.disabled = true; if (i === q.answer) b.classList.add('correct'); });
+        if (selected[current] === undefined) {
+          selected[current] = idx;
+          answeredCount++;
+          if (idx === q.answer) {
+            score++;
+            coins += 10;
+            scoreEl.textContent = score;
+            coinsEl.textContent = coins;
+            showFeedback('Correct • +10 coins', true);
+          } else {
+            btn.classList.add('wrong');
+            showFeedback(`Incorrect — correct: ${q.options[q.answer]}`, false);
+          }
+        }
+        nextBtn.disabled = false;
+      }
+
+      function showFeedback(text, positive) {
+        feedback.textContent = text;
+        feedback.style.background = positive ? '#2bb673' : 'linear-gradient(90deg,#5b2dbd,#7b57e8)';
+        feedback.classList.remove('hidden');
+        setTimeout(()=> feedback.classList.add('hidden'), 2200);
+      }
+
+      prevBtn.addEventListener('click', () => {
+        if (current > 0) {
+          current--;
+          renderQuestion();
+        }
+      });
+
+      nextBtn.addEventListener('click', () => {
+        if (current === questions.length - 1) {
+          // finish
+          stopTimer();
+          // store result to localStorage (not saved until user chooses)
+          const result = {
+            name: profile.playerName,
+            team: profile.teamName || '',
+            mode: profile.mode,
+            domain: profile.domain,
+            subdomain: profile.subdomain,
+            date: new Date().toISOString(),
+            score: score,
+            total: questions.length,
+            coins: coins,
+            answered: answeredCount,
+            badge: computeBadge(score, questions.length)
+          };
+          // temporarily store result in session so results page can show
+          sessionStorage.setItem('vq_last_result', JSON.stringify(result));
+          location.href = 'results.html';
+          return;
+        }
+        current++;
+        renderQuestion();
+      });
+
+      function computeBadge(scoreVal, total) {
+        const pct = (scoreVal / total) * 100;
+        if (pct >= 75) return 'GOLD';
+        if (pct >= 50) return 'SILVER';
+        return 'BRONZE';
+      }
+
+      // init UI
+      scoreEl.textContent = score;
+      coinsEl.textContent = coins;
+      renderQuestion();
+    })();
+  </script>
+</body>
+</html>
+

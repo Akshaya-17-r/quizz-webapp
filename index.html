@@ -1,0 +1,49 @@
+ 
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>VIOLET WEB QUIZ - LANDING</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">VIOLET WEB QUIZ</div>
+  </header>
+
+  <main class="main">
+    <section class="card center landing-card">
+      <h1 class="landing-title">VIOLET WEB QUIZ</h1>
+      <p class="landing-desc">An engaging multi-domain quiz platform for students — timed MCQs, badges, history and progress tracking.</p>
+      <p class="landing-note">Redirecting to profile creation in <span id="count">10</span> seconds...</p>
+      <div class="landing-actions">
+        <button id="enterNow" class="primary">Go now to Profile</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <small>Violet Web Quiz — HTML · CSS · JavaScript — Local history stored in browser</small>
+  </footer>
+
+  <script>
+    (function(){
+      let seconds = 10;
+      const el = document.getElementById('count');
+      const interval = setInterval(() => {
+        seconds--;
+        el.textContent = seconds;
+        if (seconds <= 0) {
+          clearInterval(interval);
+          location.href = 'profile.html';
+        }
+      }, 1000);
+      document.getElementById('enterNow').addEventListener('click', () => {
+        clearInterval(interval);
+        location.href = 'profile.html';
+      });
+    })();
+  </script>
+</body>
+</html>

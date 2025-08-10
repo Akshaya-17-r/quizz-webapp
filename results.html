@@ -1,0 +1,123 @@
+ <!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>VIOLET WEB QUIZ - Results</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="left">
+      <button onclick="location.href='index.html'" class="nav-btn">HOME</button>
+    </div>
+    <div class="brand">VIOLET WEB QUIZ</div>
+    <div class="right">
+      <button onclick="location.href='profile.html'" class="nav-btn">NEW QUIZ</button>
+    </div>
+  </header>
+
+  <main class="main">
+    <section class="card center" id="resultCard">
+      <h2>Last Quiz Result</h2>
+      <div id="resultSummary" class="result-box"></div>
+      <div class="result-actions">
+        <button id="saveBtn" class="primary">Save to History</button>
+        <button id="againBtn" class="secondary">Play Again</button>
+      </div>
+    </section>
+
+    <section class="card" style="width:100%;">
+      <h3>Score History</h3>
+      <canvas id="scoresChart" width="900" height="280" style="width:100%;max-width:900px;"></canvas>
+      <div id="historyList" class="history-list"></div>
+    </section>
+  </main>
+
+  <script src="chart.min.js"></script>
+  <script>
+    (function(){
+      const lastRaw = sessionStorage.getItem('vq_last_result');
+      const resultSummary = document.getElementById('resultSummary');
+      const saveBtn = document.getElementById('saveBtn');
+      const againBtn = document.getElementById('againBtn');
+      const chartCanvas = document.getElementById('scoresChart');
+      const historyList = document.getElementById('historyList');
+
+      let last = null;
+      if (lastRaw) {
+        last = JSON.parse(lastRaw);
+        renderLast(last);
+      } else {
+        resultSummary.innerHTML = '<div class="muted">No recent quiz result found. Start a quiz to see the summary here.</div>';
+      }
+
+      function renderLast(r) {
+        resultSummary.innerHTML = `
+          <div><strong>${r.name}${r.mode==='team'? ' (Team: '+r.team +')':''}</strong></div>
+          <div>Domain: ${r.domain} — ${r.subdomain === '__ALL__' ? 'All subdomains' : r.subdomain}</div>
+          <div>Score: ${r.score} / ${r.total}</div>
+          <div>Coins: ${r.coins}</div>
+          <div>Badge: ${r.badge}</div>
+          <div>Answered: ${r.answered} / ${r.total}</div>
+          <div class="muted">Date: ${new Date(r.date).toLocaleString()}</div>
+        `;
+      }
+
+      function getHistory(){
+        const raw = localStorage.getItem('vquizz_history');
+        if (!raw) return [];
+        try { return JSON.parse(raw); } catch (e) { return []; }
+      }
+
+      saveBtn.addEventListener('click', () => {
+        if (!last) { alert('No recent result to save'); return; }
+        const h = getHistory();
+        h.push(last);
+        localStorage.setItem('vquizz_history', JSON.stringify(h));
+        alert('Saved to history');
+        renderHistory();
+      });
+
+      againBtn.addEventListener('click', () => location.href = 'profile.html');
+
+      function renderHistory(){
+        const h = getHistory();
+        if (!h.length) {
+          historyList.innerHTML = '<div class="muted">No history yet.</div>';
+          drawChart([], []);
+          return;
+        }
+        // sort by date ascending
+        h.sort((a,b) => new Date(a.date) - new Date(b.date));
+        historyList.innerHTML = h.map((it, idx) => `
+          <div style="padding:8px 6px;border-bottom:1px dashed #f0f0f5">
+            <strong>${idx+1}. ${it.name}${it.mode==='team'? ' (Team: '+it.team +')':''}</strong>
+            — ${it.score}/${it.total} — ${it.coins} coins — ${it.badge}
+            <div class="muted" style="font-size:12px">${new Date(it.date).toLocaleString()}</div>
+          </div>
+        `).join('');
+        const labels = h.map((it, idx) => (idx+1).toString());
+        const values = h.map(it => Math.round((it.score / it.total) * 100));
+        drawChart(labels, values);
+      }
+
+      // drawChart is defined in chart.min.js
+      function drawChart(labels, values){
+        if (typeof drawLineChart === 'function') {
+          drawLineChart(chartCanvas, labels, values);
+        } else {
+          const ctx = chartCanvas.getContext('2d');
+          ctx.clearRect(0,0,chartCanvas.width,chartCanvas.height);
+          ctx.fillStyle='#666';
+          ctx.fillText('Chart helper not available', 20,20);
+        }
+      }
+
+      // initial render
+      renderHistory();
+    })();
+  </script>
+</body>
+</html>
+
